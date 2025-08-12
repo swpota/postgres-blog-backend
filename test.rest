@@ -1,0 +1,38 @@
+### 创建带有年份的博客
+POST http://localhost:3001/api/blogs
+Content-Type: application/json
+Authorization: Bearer YOUR_TOKEN_HERE
+
+{
+  "author": "Test Author",
+  "url": "https://test2023.com",
+  "title": "Blog from 2023",
+  "likes": 5,
+  "year": 2023
+}
+
+### 测试年份验证错误（应该失败）
+POST http://localhost:3001/api/blogs
+Content-Type: application/json
+Authorization: Bearer YOUR_TOKEN_HERE
+
+{
+  "author": "Test Author",
+  "url": "https://testinvalid.com", 
+  "title": "Invalid Year Blog",
+  "likes": 5,
+  "year": 1990
+}
+
+### 测试年份验证错误 - 未来年份（应该失败）
+POST http://localhost:3001/api/blogs
+Content-Type: application/json
+Authorization: Bearer YOUR_TOKEN_HERE
+
+{
+  "author": "Test Author",
+  "url": "https://testfuture.com",
+  "title": "Future Blog", 
+  "likes": 5,
+  "year": 2030
+}

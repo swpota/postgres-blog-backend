@@ -1,85 +1,49 @@
-require('dotenv').config()
-const { Sequelize, Model, DataTypes } = require('sequelize')
+require('express-async-errors')
 const express = require('express')
 const app = express()
 
+const { PORT } = require('./util/config')
+const { connectToDatabase } = require('./util/db')
+
+const blogsRouter = require('./controllers/blogs')
+const usersRouter = require('./controllers/users')
+const loginRouter = require('./controllers/login')
+const authorsRouter = require('./controllers/authors')
+
 app.use(express.json())
 
-const sequelize = new Sequelize(process.env.DATABASE_URL, {
-  dialectOptions: {
-    ssl: {
-      require: true,
-      rejectUnauthorized: false
-    }
-  },
-})
+app.use('/api/blogs', blogsRouter)
+app.use('/api/users', usersRouter)
+app.use('/api/login', loginRouter)
+app.use('/api/authors', authorsRouter)
 
-// 定义 Blog 模型
-class Blog extends Model {}
-Blog.init({
-  id: {
-    type: DataTypes.INTEGER,
-    primaryKey: true,
-    autoIncrement: true
-  },
-  author: {
-    type: DataTypes.STRING
-  },
-  url: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  title: {
-    type: DataTypes.STRING,
-    allowNull: false
-  },
-  likes: {
-    type: DataTypes.INTEGER,
-    defaultValue: 0
+// 错误处理中间件
+const errorHandler = (error, request, response, next) => {
+  console.error(error.message)
+
+  if (error.name === 'SequelizeValidationError') {
+    const errors = error.errors.map(err => err.message)
+    return response.status(400).json({ error: errors })
   }
-}, {
-  sequelize,
-  underscored: true,
-  timestamps: false,
-  modelName: 'blog'
-})
 
-// GET /api/blogs - 获取所有博客
-app.get('/api/blogs', async (req, res) => {
-  try {
-    const blogs = await Blog.findAll()
-    res.json(blogs)
-  } catch (error) {
-    res.status(500).json({ error: error.message })
+  if (error.name === 'SequelizeDatabaseError') {
+    return response.status(400).json({ error: error.message })
   }
-})
 
-// POST /api/blogs - 添加新博客
-app.post('/api/blogs', async (req, res) => {
-  try {
-    const blog = await Blog.create(req.body)
-    res.status(201).json(blog)
-  } catch (error) {
-    res.status(400).json({ error: error.message })
+  if (error.name === 'SequelizeUniqueConstraintError') {
+    return response.status(400).json({ error: error.message })
   }
-})
 
-// DELETE /api/blogs/:id - 删除博客
-app.delete('/api/blogs/:id', async (req, res) => {
-  try {
-    const blog = await Blog.findByPk(req.params.id)
-    if (blog) {
-      await blog.destroy()
-      res.status(204).end()
-    } else {
-      res.status(404).json({ error: 'Blog not found' })
-    }
-  } catch (error) {
-    res.status(500).json({ error: error.message })
-  }
-})
+  return response.status(500).json({ error: 'Something went wrong' })
+}
 
-const PORT = process.env.PORT || 3001
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`)
-})
+app.use(errorHandler)
+
+const start = async () => {
+  await connectToDatabase()
+  app.listen(PORT, () => {
+    console.log(`Server running on port ${PORT}`)
+  })
+}
+
+start()
